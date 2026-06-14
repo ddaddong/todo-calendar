@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>할 일 캘린더</title>
+<meta name="theme-color" content="#0E7C6B">
+<link rel="manifest" href="manifest.webmanifest">
+<!-- iPhone 홈 화면 앱 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="할 일">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
+
+  :root {
+    --bg: #EAEAEC;
+    --surface: #FFFFFF;
+    --ink: #1D1E20;
+    --muted: #8C8E93;
+    --line: #E0E1E4;
+    --accent: #0E7C6B;
+    --accent-soft: #DCEEEA;
+    --accent-ink: #0A5648;
+    --pending: #C2731A;
+    --done: #4E8A5B;
+    --today: #B23A2E;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Pretendard', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  #app-root {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: calc(28px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(22px + env(safe-area-inset-left));
+  }
+
+  .cc-head { margin-bottom: 22px; }
+  .cc-eyebrow {
+    font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--accent); font-weight: 600; margin: 0 0 6px;
+  }
+  .cc-title {
+    font-weight: 700; font-size: 28px; line-height: 1.15; margin: 0;
+    letter-spacing: -.025em;
+  }
+  .cc-sub { color: var(--muted); font-size: 14px; margin: 7px 0 0; }
+  .cc-sub b { color: var(--accent-ink); font-weight: 600; }
+
+  .cc-grid { display: flex; gap: 22px; align-items: flex-start; }
+  @media (max-width: 760px) { .cc-grid { flex-direction: column; } }
+
+  .cc-cal {
+    flex: 1 1 auto; min-width: 0;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 16px; padding: 18px 18px 20px;
+  }
+  .cc-calbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .cc-month { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+  .cc-navwrap { display: flex; align-items: center; gap: 6px; }
+  .cc-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    height: 32px; min-width: 32px; padding: 0 10px; border-radius: 9px;
+    font-size: 14px; font-family: inherit; cursor: pointer; transition: all .15s;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .cc-btn:hover { background: var(--bg); border-color: var(--muted); }
+  .cc-btn.cc-today { font-size: 13px; font-weight: 500; }
+
+  .cc-dow { display: grid; grid-template-columns: repeat(7,1fr); margin-bottom: 4px; }
+  .cc-dow span {
+    text-align: center; font-size: 11px; font-weight: 600; color: var(--muted);
+    letter-spacing: .04em; padding: 4px 0;
+  }
+  .cc-dow span.sun { color: #C16; }
+
+  .cc-cells { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
+  .cc-cell {
+    position: relative; aspect-ratio: 1 / 1; border: 1px solid transparent;
+    border-radius: 10px; background: transparent; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; padding: 7px 0 0;
+    font-family: inherit; transition: background .12s, border-color .12s;
+  }
+  .cc-cell:hover { background: var(--bg); }
+  .cc-cell .num { font-size: 14px; font-weight: 500; line-height: 1; }
+  .cc-cell.other .num { color: #BBBDC2; }
+  .cc-cell.sel { background: var(--accent-soft); border-color: var(--accent); }
+  .cc-cell.today .num {
+    color: #fff; background: var(--today); width: 24px; height: 24px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  }
+  .cc-dots { display: flex; gap: 3px; margin-top: 6px; min-height: 6px; }
+  .cc-dot { width: 5px; height: 5px; border-radius: 50%; }
+  .cc-dot.pending { background: var(--pending); }
+  .cc-dot.done { background: var(--done); }
+  .cc-more { font-size: 9px; color: var(--muted); line-height: 5px; }
+
+  .cc-panel {
+    flex: 0 0 320px; max-width: 320px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 16px; padding: 18px; align-self: stretch;
+  }
+  @media (max-width: 760px) { .cc-panel { flex-basis: auto; max-width: none; width: 100%; } }
+  .cc-pdate { font-size: 17px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+  .cc-pcount { font-size: 12.5px; color: var(--muted); margin: 4px 0 14px; }
+
+  .cc-add { display: flex; gap: 7px; margin-bottom: 14px; }
+  .cc-input {
+    flex: 1; border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px;
+    font-size: 14px; font-family: inherit; color: var(--ink); background: var(--bg);
+    outline: none; transition: border-color .15s, background .15s; min-width: 0;
+  }
+  .cc-input:focus { border-color: var(--accent); background: var(--surface); }
+  .cc-addbtn {
+    border: none; background: var(--accent); color: #fff; border-radius: 9px;
+    padding: 0 14px; font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;
+    transition: background .15s;
+  }
+  .cc-addbtn:hover { background: var(--accent-ink); }
+
+  .cc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .cc-item {
+    display: flex; align-items: flex-start; gap: 10px; padding: 9px 8px 9px 10px;
+    border-radius: 10px; transition: background .12s;
+  }
+  .cc-item:hover { background: var(--bg); }
+  .cc-check {
+    flex: 0 0 auto; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px;
+    border: 1.5px solid var(--muted); background: var(--surface); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: all .15s;
+  }
+  .cc-check:hover { border-color: var(--accent); }
+  .cc-check.on { background: var(--done); border-color: var(--done); }
+  .cc-check svg { opacity: 0; transition: opacity .12s; }
+  .cc-check.on svg { opacity: 1; }
+  .cc-text { flex: 1; font-size: 14px; line-height: 1.4; word-break: break-word; cursor: pointer; }
+  .cc-item.checked .cc-text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted); }
+  .cc-del {
+    flex: 0 0 auto; border: none; background: none; color: #BBBDC2; cursor: pointer;
+    font-size: 18px; line-height: 1; padding: 0 2px; opacity: 0; transition: opacity .12s, color .12s;
+  }
+  .cc-item:hover .cc-del { opacity: 1; }
+  .cc-del:hover { color: var(--today); }
+
+  .cc-empty {
+    text-align: center; color: var(--muted); font-size: 13.5px; line-height: 1.6;
+    padding: 26px 10px; border: 1px dashed var(--line); border-radius: 11px;
+  }
+</style>
+</head>
+<body>
+<div id="app-root">
+  <header class="cc-head">
+    <p class="cc-eyebrow">할 일 · 캘린더</p>
+    <h1 class="cc-title">오늘도 한 걸음씩</h1>
+    <p class="cc-sub" id="cc-summary"></p>
+  </header>
+
+  <div class="cc-grid">
+    <section class="cc-cal">
+      <div class="cc-calbar">
+        <div class="cc-month" id="cc-month"></div>
+        <div class="cc-navwrap">
+          <button class="cc-btn cc-today" id="cc-todaybtn">오늘</button>
+          <button class="cc-btn" id="cc-prev" aria-label="이전 달">‹</button>
+          <button class="cc-btn" id="cc-next" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <div class="cc-dow">
+        <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+      </div>
+      <div class="cc-cells" id="cc-cells"></div>
+    </section>
+
+    <aside class="cc-panel">
+      <h2 class="cc-pdate" id="cc-pdate"></h2>
+      <p class="cc-pcount" id="cc-pcount"></p>
+      <div class="cc-add">
+        <input class="cc-input" id="cc-input" placeholder="할 일을 입력하고 Enter" />
+        <button class="cc-addbtn" id="cc-addbtn">추가</button>
+      </div>
+      <ul class="cc-list" id="cc-list"></ul>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  const STORE_KEY = 'ccal-tasks';
+  const WEEK_KR = ['일','월','화','수','목','금','토'];
+  let mem = {};
+
+  // 저장소: 클로드 미리보기에선 window.storage, 사파리에서 직접 열면 localStorage, 둘 다 안 되면 메모리
+  const store = {
+    async get(key) {
+      try { if (window.storage) { const r = await window.storage.get(key); return (r && r.value) ? r.value : null; } } catch (e) {}
+      try { const v = localStorage.getItem(key); if (v != null) return v; } catch (e) {}
+      return mem[key] || null;
+    },
+    async set(key, val) {
+      try { if (window.storage) { await window.storage.set(key, val); return; } } catch (e) {}
+      try { localStorage.setItem(key, val); return; } catch (e) {}
+      mem[key] = val;
+    }
+  };
+
+  let data = {};
+  const now = new Date();
+  let viewY = now.getFullYear();
+  let viewM = now.getMonth();
+  let selected = keyOf(now);
+
+  const $ = (id) => document.getElementById(id);
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+  function keyOf(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function partsOf(k){ const a=k.split('-').map(Number); return {y:a[0], m:a[1]-1, d:a[2]}; }
+  function todayKey(){ return keyOf(new Date()); }
+  function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+  async function load(){
+    const raw = await store.get(STORE_KEY);
+    if (raw) { try { data = JSON.parse(raw); } catch (e) { data = {}; } }
+  }
+  async function save(){ await store.set(STORE_KEY, JSON.stringify(data)); }
+  function tasksFor(k){ return data[k] || []; }
+
+  function renderHeader(){
+    const tk = todayKey();
+    const remaining = tasksFor(tk).filter(t => !t.done).length;
+    const total = tasksFor(tk).length;
+    const sum = $('cc-summary');
+    if (total === 0) sum.innerHTML = '오늘은 아직 등록한 할 일이 없어요. 시작해 볼까요?';
+    else if (remaining === 0) sum.innerHTML = '오늘 할 일을 <b>모두 끝냈어요.</b> 잘했어요!';
+    else sum.innerHTML = '오늘 남은 할 일 <b>'+remaining+'개</b> · 완료 '+(total-remaining)+'/'+total;
+  }
+
+  function renderCalendar(){
+    $('cc-month').textContent = viewY+'년 '+(viewM+1)+'월';
+    const cells = $('cc-cells');
+    cells.innerHTML = '';
+    const first = new Date(viewY, viewM, 1);
+    const start = new Date(viewY, viewM, 1 - first.getDay());
+    const tk = todayKey();
+    for (let i=0; i<42; i++){
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate()+i);
+      const k = keyOf(d);
+      const cell = document.createElement('button');
+      cell.className = 'cc-cell';
+      if (d.getMonth() !== viewM) cell.classList.add('other');
+      if (k === tk) cell.classList.add('today');
+      if (k === selected) cell.classList.add('sel');
+
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = d.getDate();
+      cell.appendChild(num);
+
+      const dots = document.createElement('div');
+      dots.className = 'cc-dots';
+      const ts = tasksFor(k);
+      ts.slice(0,3).forEach(t => {
+        const dot = document.createElement('span');
+        dot.className = 'cc-dot ' + (t.done ? 'done' : 'pending');
+        dots.appendChild(dot);
+      });
+      if (ts.length > 3){
+        const more = document.createElement('span');
+        more.className = 'cc-more'; more.textContent = '+';
+        dots.appendChild(more);
+      }
+      cell.appendChild(dots);
+
+      cell.addEventListener('click', () => {
+        selected = k;
+        if (d.getMonth() !== viewM){ viewY = d.getFullYear(); viewM = d.getMonth(); }
+        renderCalendar(); renderPanel();
+      });
+      cells.appendChild(cell);
+    }
+  }
+
+  function renderPanel(){
+    const p = partsOf(selected);
+    const dObj = new Date(p.y, p.m, p.d);
+    $('cc-pdate').textContent = (p.m+1)+'월 '+p.d+'일 ('+WEEK_KR[dObj.getDay()]+')';
+    const ts = tasksFor(selected);
+    const done = ts.filter(t=>t.done).length;
+    $('cc-pcount').textContent = ts.length ? ('완료 '+done+' / '+ts.length) : '할 일 없음';
+
+    const list = $('cc-list');
+    list.innerHTML = '';
+    if (ts.length === 0){
+      const li = document.createElement('div');
+      li.className = 'cc-empty';
+      li.textContent = '이 날의 할 일이 아직 없어요. 위 칸에 추가해 보세요.';
+      list.appendChild(li);
+      return;
+    }
+    ts.forEach(t => {
+      const li = document.createElement('li');
+      li.className = 'cc-item' + (t.done ? ' checked' : '');
+
+      const chk = document.createElement('div');
+      chk.className = 'cc-check' + (t.done ? ' on' : '');
+      chk.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2l2.2 2.3 4.8-5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      chk.addEventListener('click', () => toggle(t.id));
+
+      const txt = document.createElement('span');
+      txt.className = 'cc-text';
+      txt.textContent = t.text;
+      txt.addEventListener('click', () => toggle(t.id));
+
+      const del = document.createElement('button');
+      del.className = 'cc-del'; del.innerHTML = '×';
+      del.setAttribute('aria-label','삭제');
+      del.addEventListener('click', () => remove(t.id));
+
+      li.appendChild(chk); li.appendChild(txt); li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  function refresh(){ renderHeader(); renderCalendar(); renderPanel(); }
+
+  async function add(){
+    const inp = $('cc-input');
+    const v = inp.value.trim();
+    if (!v) return;
+    if (!data[selected]) data[selected] = [];
+    data[selected].push({ id: uid(), text: v, done: false });
+    inp.value = '';
+    await save(); refresh(); inp.focus();
+  }
+  async function toggle(id){
+    const ts = data[selected] || [];
+    const t = ts.find(x => x.id === id);
+    if (t){ t.done = !t.done; await save(); refresh(); }
+  }
+  async function remove(id){
+    data[selected] = (data[selected] || []).filter(x => x.id !== id);
+    if (data[selected].length === 0) delete data[selected];
+    await save(); refresh();
+  }
+
+  $('cc-prev').addEventListener('click', () => { viewM--; if(viewM<0){viewM=11;viewY--;} renderCalendar(); });
+  $('cc-next').addEventListener('click', () => { viewM++; if(viewM>11){viewM=0;viewY++;} renderCalendar(); });
+  $('cc-todaybtn').addEventListener('click', () => {
+    const t = new Date(); viewY=t.getFullYear(); viewM=t.getMonth(); selected=keyOf(t); refresh();
+  });
+  $('cc-addbtn').addEventListener('click', add);
+  $('cc-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+
+  (async function init(){ await load(); refresh(); })();
+})();
+</script>
+</body>
+</html>
